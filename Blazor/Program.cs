@@ -16,9 +16,11 @@ public class Program
 
         JwtSecurityTokenHandler.DefaultInboundClaimTypeMap.Clear();
 
-        var apiBaseAddress = new Uri("https://localhost:8091");
+        var apiBaseAddress = new Uri(builder.Configuration["ApiBaseUrl"]
+            ?? builder.HostEnvironment.BaseAddress);
 
         builder.Services.AddScoped(sp => new HttpClient { BaseAddress = apiBaseAddress });
+
         builder.Services.AddScoped<APIService>();
         builder.Services.AddScoped<TicketSignalRService>();
         builder.Services.AddScoped<AuthenticationStateProvider, CustomAuthenticationStateProvider>();

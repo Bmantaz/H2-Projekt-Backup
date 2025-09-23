@@ -9,10 +9,6 @@
       {
         "Path": "Blazor\\Blazor.csproj",
         "Action": "Start"
-      },
-      {
-        "Path": "H2-Projekt.AppHost\\H2-Projekt.AppHost.csproj",
-        "Action": "Start"
       }
     ]
   }
