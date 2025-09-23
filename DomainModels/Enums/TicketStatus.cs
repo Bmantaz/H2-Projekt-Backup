@@ -3,7 +3,7 @@
     public enum TicketStatus
     {
         Open,
-        InProgress,
+        PendingSupportReply,
         PendingCustomerReply,
         Closed
     }

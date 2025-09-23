@@ -9,11 +9,11 @@
 
 <PageTitle>Support Sag: @(_ticket?.Title)</PageTitle>
 
-@if (_ticket == null)
+@if (_isLoading)
 {
     <p><em>Indlæser sag...</em></p>
 }
-else
+else if (_ticket != null)
 {
     <AuthorizeView Roles="Manager,Receptionist,Housekeeping">
         <div class="card bg-light mb-4">
@@ -31,10 +31,21 @@ else
             </div>
         </div>
     </AuthorizeView>
+
     <div class="ticket-chat-container">
         <div class="chat-header">
             <h3>@_ticket.Title (#@_ticket.Id.Substring(0, 6).ToUpper())</h3>
             <span class="badge @GetStatusClass(_ticket.Status)">@_ticket.Status</span>
+        </div>
+
+        <div class="card my-3">
+            <div class="card-header bg-white">
+                <strong>Oprindelig Henvendelse</strong>
+                <span class="text-muted float-end">fra @_ticket.CreatedByName</span>
+            </div>
+            <div class="card-body">
+                <p class="card-text">@_ticket.Description</p>
+            </div>
         </div>
 
         <div class="chat-messages" id="chat-messages">
@@ -51,13 +62,27 @@ else
         </div>
 
         <div class="chat-input">
-            <EditForm Model="_newMessage" OnValidSubmit="HandleSendMessage">
-                <InputTextArea @bind-Value="_newMessage.Content" class="form-control" placeholder="Skriv din besked her..." />
-                <button type="submit" class="btn btn-primary" disabled="@(!SignalRService.IsConnected)">Send</button>
-            </EditForm>
+            @if (_ticket.Status != TicketStatus.Closed)
+            {
+                <EditForm Model="_newMessage" OnValidSubmit="HandleSendMessage">
+                    <InputTextArea @bind-Value="_newMessage.Content" class="form-control" placeholder="Skriv dit svar her..." />
+                    <button type="submit" class="btn btn-primary" disabled="@(!SignalRService.IsConnected)">Send</button>
+                </EditForm>
+            }
+            else
+            {
+                <div class="alert alert-secondary text-center" role="alert">
+                    Denne sag er lukket. Det er ikke muligt at sende flere beskeder.
+                </div>
+            }
         </div>
     </div>
 }
+else
+{
+    <p class="text-danger">Kunne ikke finde sagen. Den er muligvis blevet slettet.</p>
+}
+
 
 @code {
     [Parameter]
@@ -69,9 +94,8 @@ else
     private TicketDetailDto? _ticket;
     private TicketMessageCreateDto _newMessage = new();
     private ClaimsPrincipal? _user;
-
-    // NY VARIABEL til at binde til dropdown
     private TicketStatus _selectedStatus;
+    private bool _isLoading = true;
 
     protected override async Task OnInitializedAsync()
     {
@@ -81,39 +105,32 @@ else
         var token = await ApiService.GetAuthTokenAsync();
         await SignalRService.StartConnectionAsync(token);
         SignalRService.OnMessageReceived += HandleMessageReceived;
-
-        // NY LINJE: Tilmeld dig det nye event for statusændringer
         SignalRService.OnStatusChanged += HandleStatusChanged;
 
         _ticket = await ApiService.GetTicketByIdAsync(TicketId);
         if (_ticket != null)
         {
-            // NY LINJE: Sæt den valgte status til sagens nuværende status
             _selectedStatus = _ticket.Status;
             await SignalRService.JoinTicketGroupAsync(TicketId);
         }
+        _isLoading = false;
     }
 
-    // ==================================================
-    // NY METODE START: Håndterer klik på "Opdater Status"
-    // ==================================================
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && _ticket != null)
+        {
+            await JSRuntime.InvokeVoidAsync("scrollToEnd", "chat-messages");
+        }
+    }
+
     private async Task HandleStatusUpdate()
     {
         if (_ticket == null) return;
-
         var statusUpdateDto = new TicketStatusUpdateDto { NewStatus = _selectedStatus };
-        var success = await ApiService.UpdateTicketStatusAsync(TicketId, statusUpdateDto);
-
-        // Vi behøver ikke gøre mere her, da SignalR klarer UI-opdateringen for os.
+        await ApiService.UpdateTicketStatusAsync(TicketId, statusUpdateDto);
     }
-    // ==================================================
-    // NY METODE SLUT
-    // ==================================================
 
-
-    // ==================================================
-    // NY METODE START: Modtager live-opdatering fra SignalR
-    // ==================================================
     private void HandleStatusChanged(string ticketId, TicketStatus newStatus)
     {
         if (_ticket != null && _ticket.Id == ticketId)
@@ -123,19 +140,19 @@ else
             InvokeAsync(StateHasChanged);
         }
     }
-    // ==================================================
-    // NY METODE SLUT
-    // ==================================================
 
     private async Task HandleSendMessage()
     {
-        if (string.IsNullOrWhiteSpace(_newMessage.Content)) return;
+        if (string.IsNullOrWhiteSpace(_newMessage.Content) || _ticket == null) return;
 
         var result = await ApiService.PostMessageAsync(TicketId, _newMessage);
         if (result != null)
         {
+            _ticket.Messages.Add(result);
             _newMessage.Content = string.Empty;
+
             await InvokeAsync(StateHasChanged);
+            await JSRuntime.InvokeVoidAsync("scrollToEnd", "chat-messages");
         }
     }
 
@@ -160,7 +177,7 @@ else
     private string GetStatusClass(DomainModels.Enums.TicketStatus status) => status switch
     {
         DomainModels.Enums.TicketStatus.Open => "bg-success",
-        DomainModels.Enums.TicketStatus.InProgress => "bg-info",
+        DomainModels.Enums.TicketStatus.PendingSupportReply => "bg-info",
         DomainModels.Enums.TicketStatus.PendingCustomerReply => "bg-warning text-dark",
         DomainModels.Enums.TicketStatus.Closed => "bg-secondary",
         _ => "bg-dark"
@@ -173,8 +190,6 @@ else
             await SignalRService.LeaveTicketGroupAsync(TicketId);
         }
         SignalRService.OnMessageReceived -= HandleMessageReceived;
-
-        // NY LINJE: Ryd op i det nye event-abonnement
         SignalRService.OnStatusChanged -= HandleStatusChanged;
     }
 }

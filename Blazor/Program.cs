@@ -16,11 +16,8 @@ public class Program
 
         JwtSecurityTokenHandler.DefaultInboundClaimTypeMap.Clear();
 
-
-        // fikset dum localhost fejl til at teste uden deployment
         var apiBaseAddress = new Uri("https://localhost:8091");
 
-        // Opsætning af en enkelt HttpClient, som alle services deler
         builder.Services.AddScoped(sp => new HttpClient { BaseAddress = apiBaseAddress });
         builder.Services.AddScoped<APIService>();
         builder.Services.AddScoped<TicketSignalRService>();
