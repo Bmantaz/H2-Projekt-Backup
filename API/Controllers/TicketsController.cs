@@ -245,16 +245,40 @@ namespace API.Controllers
         }
 
         [HttpPut("{id}/status")]
-        [Authorize(Roles = "Manager,Receptionist,Housekeeping")]
+        [Authorize(Roles = "Manager,Receptionist,Housekeeping,User")] // User tilføjet for at de kan svare
         public async Task<IActionResult> UpdateTicketStatus(string id, [FromBody] TicketStatusUpdateDto statusUpdateDto)
         {
-            var ticket = await _context.Tickets.FindAsync(id);
+            var ticket = await _context.Tickets.Include(t => t.CreatedByUser).FirstOrDefaultAsync(t => t.Id == id);
             if (ticket == null)
             {
                 return NotFound();
             }
 
-            ticket.Status = statusUpdateDto.NewStatus;
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var userRole = User.FindFirstValue(ClaimTypes.Role);
+            bool isStaff = userRole == "Manager" || userRole == "Receptionist" || userRole == "Housekeeping";
+            bool isOwner = ticket.CreatedByUserId == userId;
+
+            // Logik for at sætte sagen til lukning
+            if (isStaff && statusUpdateDto.NewStatus == TicketStatus.Closed)
+            {
+                ticket.Status = TicketStatus.PendingClosure;
+            }
+            // Logik for kundens svar på lukning
+            else if (isOwner && ticket.Status == TicketStatus.PendingClosure)
+            {
+                ticket.Status = statusUpdateDto.NewStatus; // Bliver enten Closed eller PendingSupportReply
+            }
+            // Almindelig statusopdatering af medarbejder
+            else if (isStaff)
+            {
+                ticket.Status = statusUpdateDto.NewStatus;
+            }
+            else
+            {
+                return Forbid(); // Almindelige brugere kan ikke bare ændre status
+            }
+
             await _context.SaveChangesAsync();
 
             await _ticketHubContext.Clients.Group($"Ticket_{id}").SendAsync("TicketStatusChanged", id, ticket.Status);

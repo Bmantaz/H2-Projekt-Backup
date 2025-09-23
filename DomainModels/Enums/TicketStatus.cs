@@ -5,6 +5,7 @@
         Open,
         PendingSupportReply,
         PendingCustomerReply,
+        PendingClosure, // NY STATUS TILFØJET
         Closed
     }
 }
