@@ -1,0 +1,107 @@
+﻿@inject APIService ApiService
+@inject NavigationManager Navigation
+
+<div class="top-row ps-3 navbar navbar-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="">Flyhigh Hotel</a>
+        <button title="Navigation menu" class="navbar-toggler" @onclick="ToggleNavMenu">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+    </div>
+</div>
+
+<div class="@NavMenuCssClass nav-scrollable" @onclick="ToggleNavMenu">
+    <nav class="nav flex-column">
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Home
+            </NavLink>
+        </div>
+
+        <AuthorizeView>
+            <Authorized>
+                <!-- Role-specific navigation for Housekeeping staff -->
+                <AuthorizeView Roles="Housekeeping" Context="housekeepingContext">
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="housekeeping-dashboard">
+                            <span class="bi bi-house-gear-fill" aria-hidden="true"></span> Housekeeping Dashboard
+                        </NavLink>
+                    </div>
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="account">
+                            <span class="bi bi-person-circle-nav-menu" aria-hidden="true"></span> Min Profil
+                        </NavLink>
+                    </div>
+                </AuthorizeView>
+
+                <!-- Role-specific navigation for Admin/Manager/Receptionist -->
+                <AuthorizeView Roles="Admin,Manager,Receptionist" Context="adminContext">
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="admin">
+                            <span class="bi bi-speedometer2" aria-hidden="true"></span> Admin Dashboard
+                        </NavLink>
+                    </div>
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="account">
+                            <span class="bi bi-person-circle-nav-menu" aria-hidden="true"></span> Min Profil
+                        </NavLink>
+                    </div>
+                </AuthorizeView>
+
+                <AuthorizeView Roles="User" Context="userContext">
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="account">
+                            <span class="bi bi-person-circle-nav-menu" aria-hidden="true"></span> Min Konto
+                        </NavLink>
+                    </div>
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="my-bookings">
+                            <span class="bi bi-calendar-check" aria-hidden="true"></span> Mine Bookinger
+                        </NavLink>
+                    </div>
+
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="support/tickets">
+                            <span class="bi bi-patch-question-fill" aria-hidden="true"></span> Support
+                        </NavLink>
+                    </div>
+                </AuthorizeView>
+                <!-- Logout button for all authenticated users -->
+                <div class="nav-item px-3">
+                    <button class="nav-link btn btn-link" @onclick="Logout">
+                        <span class="bi bi-box-arrow-right-nav-menu" aria-hidden="true"></span> Log ud
+                    </button>
+                </div>
+            </Authorized>
+            <NotAuthorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="login">
+                        <span class="bi bi-person-fill-nav-menu" aria-hidden="true"></span> Login
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="staff-login">
+                        <span class="bi bi-person-workspace-nav-menu" aria-hidden="true"></span> Medarbejder Login
+                    </NavLink>
+                </div>
+            </NotAuthorized>
+        </AuthorizeView>
+
+    </nav>
+</div>
+
+@code {
+    private bool collapseNavMenu = true;
+    private string? NavMenuCssClass => collapseNavMenu ? "collapse" : null;
+
+    private void ToggleNavMenu()
+    {
+        collapseNavMenu = !collapseNavMenu;
+    }
+
+    private async Task Logout()
+    {
+        await ApiService.LogoutAsync();
+        Navigation.NavigateTo("/", forceLoad: true);
+    }
+}

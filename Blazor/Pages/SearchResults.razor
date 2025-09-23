@@ -1,0 +1,74 @@
+﻿@page "/search-results"
+@using DomainModels.DTOs
+@using Blazor.Components
+@inject APIService ApiService
+@inject NavigationManager Navigation
+
+<PageTitle>Søgeresultater - Ledige Værelser</PageTitle>
+
+<div class="container my-5">
+    <h1 class="text-center mb-4">Ledige Værelser</h1>
+    <p class="text-center text-muted">
+        Resultater for perioden @CheckInDate?.ToString("d. MMM") til @CheckOutDate?.ToString("d. MMM yyyy") for @GuestCount gæst(er).
+    </p>
+
+    @if (_isLoading)
+    {
+        <p class="text-center"><em>Søger efter ledige værelser...</em></p>
+    }
+    else if (_availableRooms != null && _availableRooms.Any())
+    {
+        <div class="row g-4">
+            @foreach (var roomType in _availableRooms)
+            {
+                <div class="col-lg-4 col-md-6 d-flex align-items-stretch">
+                    @* RETTELSE: OnBookNowClicked er fjernet herfra *@
+                    <RoomTypeCard RoomType="roomType"
+                                  OnDetailsClicked="NavigateToRoomDetails" />
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <p class="text-center">Der er desværre ingen ledige værelser i den valgte periode. Prøv venligst en anden søgning.</p>
+    }
+
+    @if (!string.IsNullOrEmpty(_errorMessage))
+    {
+        <div class="alert alert-danger mt-4">@_errorMessage</div>
+    }
+</div>
+
+@code {
+    private bool _isLoading = true;
+    private List<RoomTypeGetDto>? _availableRooms;
+    private string? _errorMessage;
+
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "checkin")]
+    public DateTime? CheckInDate { get; set; }
+
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "checkout")]
+    public DateTime? CheckOutDate { get; set; }
+
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "guests")]
+    public int GuestCount { get; set; } = 1;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (CheckInDate.HasValue && CheckOutDate.HasValue)
+        {
+            _availableRooms = await ApiService.GetAvailableRoomTypesAsync(CheckInDate.Value, CheckOutDate.Value, GuestCount);
+        }
+        _isLoading = false;
+    }
+
+    private void NavigateToRoomDetails(int roomTypeId)
+    {
+        var url = $"/room/{roomTypeId}?checkin={CheckInDate:yyyy-MM-dd}&checkout={CheckOutDate:yyyy-MM-dd}&guests={GuestCount}";
+        Navigation.NavigateTo(url);
+    }
+}

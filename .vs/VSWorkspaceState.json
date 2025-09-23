@@ -1,7 +1,10 @@
 {
   "ExpandedNodes": [
-    ""
+    "",
+    "\\Blazor",
+    "\\Blazor\\Pages",
+    "\\Blazor\\Pages\\Admin"
   ],
-  "SelectedNode": "\\NewFile",
+  "SelectedNode": "\\Blazor\\Pages\\Admin\\BookingManagement.razor",
   "PreviewInSolutionExplorer": false
 }

@@ -1,0 +1,85 @@
+﻿@page "/register"
+@using DomainModels.DTOs
+@inject APIService ApiService
+@inject NavigationManager Navigation
+
+<PageTitle>Opret Konto</PageTitle>
+
+<div class="form-container">
+    <div class="form-card">
+        <div class="form-logo">F</div>
+        <h2 class="form-title">Flyhigh Hotel</h2>
+        <p class="form-subtitle">Opret din konto</p>
+
+        <EditForm Model="_registerModel" OnValidSubmit="HandleRegistration">
+            <DataAnnotationsValidator />
+
+            @if (!string.IsNullOrEmpty(_errorMessage))
+            {
+                <div class="alert alert-danger">@_errorMessage</div>
+            }
+            <ValidationSummary class="text-danger" />
+
+            <div class="form-group">
+                <label for="firstName">Fornavn</label>
+                <InputText id="firstName" class="form-control" @bind-Value="_registerModel.FirstName" />
+            </div>
+            <div class="form-group">
+                <label for="lastName">Efternavn</label>
+                <InputText id="lastName" class="form-control" @bind-Value="_registerModel.LastName" />
+            </div>
+            <div class="form-group">
+                <label for="email">E-mail adresse</label>
+                <InputText id="email" class="form-control" @bind-Value="_registerModel.Email" />
+            </div>
+            <div class="form-group">
+                <label for="phoneNumber">Telefon nr.</label>
+                <InputText id="phoneNumber" class="form-control" @bind-Value="_registerModel.PhoneNumber" />
+            </div>
+            <div class="form-group">
+                <label for="password">Adgangskode</label>
+                <InputText id="password" type="password" class="form-control" @bind-Value="_registerModel.Password" />
+            </div>
+            <div class="form-group">
+                <label for="confirmPassword">Bekræft adgangskode</label>
+                <InputText id="confirmPassword" type="password" class="form-control" @bind-Value="_registerModel.ConfirmPassword" />
+            </div>
+            <div class="form-group-checkbox">
+                <InputCheckbox id="terms" @bind-Value="_acceptTerms" />
+                <label for="terms">Jeg accepterer vilkår og betingelser</label>
+            </div>
+
+            <ActionButton Type="ActionButton.ButtonType.Primary" IsSubmit="true">
+                Opret konto
+            </ActionButton>
+        </EditForm>
+        <div class="form-footer">
+            Har du allerede en konto? <a href="/login">Log ind her</a>
+        </div>
+    </div>
+</div>
+
+@code {
+    private RegisterDto _registerModel = new();
+    private bool _acceptTerms = false;
+    private string? _errorMessage;
+
+    private async Task HandleRegistration()
+    {
+        _errorMessage = null;
+        if (!_acceptTerms)
+        {
+            _errorMessage = "Du skal acceptere vilkår og betingelser.";
+            return;
+        }
+        var registrationSuccessful = await ApiService.RegisterAsync(_registerModel);
+        if (registrationSuccessful)
+        {
+            Navigation.NavigateTo("/login");
+        }
+        else
+        {
+            _errorMessage = "Der opstod en fejl. Måske er emailen allerede i brug?";
+        }
+    }
+}
